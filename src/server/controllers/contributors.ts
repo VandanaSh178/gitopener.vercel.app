@@ -68,12 +68,12 @@ export const getSingleContributor: NextApiHandler = errorHandler(
     const { contId } = req.query;
     assertIsString(contId, `Route does not exist`);
     const contributor = await Contributor.findOne({ gh_username: contId });
-    if (contributor!.isDeleted)
+    if (!contributor)
+      throw new ERR.Not_Found(`Contributor ${contId} has not contributed yet`);
+    if (contributor.isDeleted)
       throw new ERR.Not_Found(
         `Contributor ${contId} had deleted his/her account`
       );
-    if (!contributor)
-      throw new ERR.Not_Found(`Contributor ${contId} has not contributed yet`);
     res.status(200).json(contributor);
   }
 );
@@ -128,10 +128,14 @@ export const deleteContributor: NextApiHandler = errorHandler(
   async (req, res) => {
     const { contId } = req.query;
     assertIsString(contId, `Route does not exist`);
-    await Contributor.findOneAndUpdate(
-      { gh_username: contId },
-      { isDeleted: true }
-    );
+    const contributor = await Contributor.findOne({
+      gh_username: contId,
+    });
+    if (!contributor || contributor.isDeleted)
+      throw new ERR.Not_Found(`Contributor ${contId} has not contributed yet`);
+
+    contributor.isDeleted = true;
+    await contributor.save();
     res.status(200).json({ message: `Contributor deleted` });
   }
 );
